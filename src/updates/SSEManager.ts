@@ -125,6 +125,11 @@ export class SSEManager {
           if (!this._isCurrent(controller)) {
             return
           }
+          // fetch-event-source отдаёт комментарии сервера (keep-alive) как безымянные сообщения без данных.
+          // Именованное событие с пустыми данными сохраняется, например complete в graphql-sse.
+          if (!msg.event && !msg.data) {
+            return
+          }
           this._options.onMessage?.({
             event: msg.event || 'message',
             id: msg.id || null,
