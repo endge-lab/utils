@@ -149,6 +149,32 @@ describe('sse manager transport ownership', () => {
     warn.mockRestore()
   })
 
+  it('skips comments and id-only frames but keeps a named event without data', async () => {
+    vi.mocked(window.fetch).mockImplementation(async (_, init) => streamResponse([
+      ': \n\n',
+      'id: 7\n\n',
+      'event: complete\ndata:\n\n',
+      ': keep-alive\n\n',
+    ], init!.signal!, true))
+    const onMessage = vi.fn()
+    const onEvent = vi.fn()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const value = manager({ onMessage, onEvent: undefined })
+    value.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(value.isConnected).toBe(true)
+    expect(onMessage.mock.calls.map(([message]) => message)).toEqual([{ event: 'complete', id: null, data: '' }])
+    value.stop()
+
+    const legacy = manager({ onEvent })
+    vi.mocked(window.fetch).mockImplementation(async (_, init) => streamResponse([': \n\n', 'data: {"n":1}\n\n'], init!.signal!, true))
+    legacy.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(onEvent.mock.calls).toEqual([[{ n: 1 }]])
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('does not reconnect when onMessage stops the manager after the final event', async () => {
     vi.mocked(window.fetch).mockImplementation(async (_, init) => streamResponse([
       'event: complete\ndata:\n\n',
